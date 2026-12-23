@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     });
     main.addJavascriptInterface(this, "App");
     GradientDrawable g = new GradientDrawable();
-    g.setShape(GradientDrawable.OVAL); g.setColor(0xFF33E0FF); g.setStroke(4, -1);
+    g.setShape(GradientDrawable.OVAL); g.setColor(0xCCFFFFFF); g.setStroke(4, -1);
     dot.setBackground(g);
     root.addView(main);
     int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
@@ -97,6 +97,38 @@ public class MainActivity extends Activity {
       web.dispatchTouchEvent(e); e.recycle();
     });
   }
+  android.content.SharedPreferences prefs() { return getSharedPreferences("apps", 0); }
+  java.util.Set<String> chosen() { return new java.util.HashSet<>(prefs().getStringSet("p", new java.util.HashSet<>())); }
+  @JavascriptInterface public String apps() {
+    org.json.JSONArray a = new org.json.JSONArray();
+    for (String p : chosen()) try {
+      android.content.pm.PackageManager pm = getPackageManager();
+      android.graphics.Bitmap m = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888);
+      android.graphics.drawable.Drawable d = pm.getApplicationIcon(p); d.setBounds(0, 0, 96, 96); d.draw(new android.graphics.Canvas(m));
+      java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); m.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+      a.put(new org.json.JSONObject().put("p", p).put("n", pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString())
+        .put("i", "data:image/png;base64," + android.util.Base64.encodeToString(o.toByteArray(), 2)));
+    } catch (Exception e) {}
+    return a.toString();
+  }
+  @JavascriptInterface public void pick() {
+    runOnUiThread(() -> {
+      android.content.pm.PackageManager pm = getPackageManager();
+      java.util.List<android.content.pm.ResolveInfo> all = pm.queryIntentActivities(
+        new android.content.Intent("android.intent.action.MAIN").addCategory("android.intent.category.LAUNCHER"), 0);
+      all.sort((x, y) -> x.loadLabel(pm).toString().compareToIgnoreCase(y.loadLabel(pm).toString()));
+      java.util.Set<String> set = chosen();
+      CharSequence[] names = new CharSequence[all.size()]; boolean[] on = new boolean[all.size()];
+      for (int i = 0; i < names.length; i++) { names[i] = all.get(i).loadLabel(pm); on[i] = set.contains(all.get(i).activityInfo.packageName); }
+      new android.app.AlertDialog.Builder(this).setTitle("Add apps (tap with your finger)")
+        .setMultiChoiceItems(names, on, (d, i, c) -> { String p = all.get(i).activityInfo.packageName; if (c) set.add(p); else set.remove(p); })
+        .setPositiveButton("Done", (d, w) -> { prefs().edit().putStringSet("p", set).apply(); main.evaluateJavascript("refresh()", null); }).show();
+    });
+  }
+  @JavascriptInterface public void launch(String p) {
+    runOnUiThread(() -> { android.content.Intent i = getPackageManager().getLaunchIntentForPackage(p); if (i != null) startActivity(i); });
+  }
+  @Override protected void onResume() { super.onResume(); if (main != null) main.evaluateJavascript("window.resume&&resume()", null); }
   void js() { main.evaluateJavascript("goBack()", null); }
   @JavascriptInterface public void exit() { runOnUiThread(this::finish); }
   @Override public void onBackPressed() {

@@ -7,7 +7,7 @@ import * as T from './three.js';
 const V=T.Vector3,W=innerWidth,H=innerHeight,TAN=Math.tan(32.5*Math.PI/180);
 let A=W/H,vr=false,face='environment',mode='cam',msg='',style=0;
 const R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance'});
-R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(W,H,false);
+R.setPixelRatio(Math.min(devicePixelRatio,1.25));R.autoClear=false;R.setSize(W,H,false);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,A,.05,200);scene.add(cam,new T.HemisphereLight(0xffffff,0x556688,2.6));
 const sun=new T.DirectionalLight(0xfff0dd,1.4);sun.position.set(3,8,4);scene.add(sun);
 let world=new T.Group(),menu=new T.Group();scene.add(world,menu);
@@ -20,16 +20,14 @@ addEventListener('deviceorientation',e=>{if(e.alpha==null)return;const r=Math.PI
 const heading=()=>{const d=cam.getWorldDirection(new V());return Math.atan2(-d.x,-d.z)};
 
 // 3D buttons
-function panel(w,h,label,icon,click){const cv=document.createElement('canvas');cv.width=w*400;cv.height=h*400;
- const g=cv.getContext('2d'),t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;
- const img=new Image(),draw=text=>{const{width:a,height:b}=cv,gr=g.createLinearGradient(0,0,a,b);gr.addColorStop(0,'#27406e');gr.addColorStop(1,'#0c1226');
-  g.fillStyle=gr;g.fillRect(0,0,a,b);g.strokeStyle='#33e0ff';g.lineWidth=8;g.strokeRect(4,4,a-8,b-8);
-  const has=icon&&img.naturalWidth;if(has)g.drawImage(img,a/2-b*.25,b*.1,b*.5,b*.5);
-  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`bold ${Math.min(b*(icon?.15:.55),a*1.7/Math.max(text.length,1))}px sans-serif`;
-  g.fillText(text,a/2,icon?b*.79:b/2);t.needsUpdate=true};
- draw(label);if(icon){img.onload=()=>draw(label);img.src=icon+'.svg'}
- const side=new T.MeshBasicMaterial({color:0x1b6f8f}),front=new T.MeshBasicMaterial({map:t});
- const m=new T.Mesh(new T.BoxGeometry(w,h,.08),[side,side,side,side,front,side]);m.userData={click,draw};return m}
+function panel(w,h,label,icon,click){const cv=document.createElement('canvas');cv.width=w*512;cv.height=h*512;
+ const g=cv.getContext('2d'),t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;const img=new Image();
+ const draw=text=>{const{width:a,height:b}=cv,has=icon&&img.naturalWidth;g.clearRect(0,0,a,b);g.fillStyle='rgba(38,40,46,.92)';
+  g.beginPath();g.roundRect(0,0,a,b,Math.min(a,b)*.22);g.fill();if(has)g.drawImage(img,a/2-b*.23,b*.13,b*.46,b*.46);
+  g.fillStyle='#f2f2f4';g.textAlign='center';g.textBaseline='middle';g.font=`600 ${Math.min(b*(icon?.13:.5),a*1.7/Math.max(text.length,1))}px sans-serif`;
+  g.fillText(text,a/2,icon?b*.78:b/2);t.needsUpdate=true};
+ draw(label);if(icon){img.onload=()=>draw(label);img.src=icon.startsWith('data:')?icon:icon+'.svg'}
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true}));m.userData={click,draw};return m}
 const back=panel(.28,.11,'Back',null,()=>goBack());cam.add(back);back.scale.setScalar(.8);
 const info=panel(1.1,.09,' ',null);cam.add(info);let shown='';
 function hud(){back.position.set(-TAN*A+.17,TAN-.08,-1);info.position.set(0,-TAN+.07,-1);info.scale.setScalar(Math.min(1,A*.8))}hud();
@@ -37,17 +35,19 @@ function hud(){back.position.set(-TAN*A+.17,TAN-.08,-1);info.position.set(0,-TAN
 function open(m){mode=m;menu.clear();if(m=='cam'){msg='Open palm 1 second for the menu';return}
  const list=m=='games'?GAMES.map((g,i)=>[g[0],g[1],()=>play(i)]):[
   ['YouTube','youtube',()=>web('https://m.youtube.com')],['Spotify','spotify',()=>web('https://open.spotify.com')],['Browser','globe',()=>web('https://www.google.com')],
-  ['10 Games','gamepad',()=>open('games')],['Hand Style','hand',()=>{style=(style+1)%4;paint()}],['Cardboard','glasses',()=>{vr=!vr;A=vr?W/2/H:W/H;cam.aspect=A;cam.updateProjectionMatrix();hud()}],
-  ['Flip Camera','flip',()=>{face=face=='user'?'environment':'user';camera()}],['Exit App','power',()=>App.exit()]];
- const cols=m=='games'?5:4;
- list.forEach(([l,ic,fn],i)=>{const b=panel(.58,.46,l,ic,fn),a=(i%cols-(cols-1)/2)*.29;
-  b.position.set(Math.sin(a)*2.2,.28-Math.floor(i/cols)*.55,-Math.cos(a)*2.2);b.rotation.y=-a;menu.add(b)});
- menu.rotation.y=heading();msg='Aim with your hand, pinch to click'}
+  ['Games','gamepad',()=>open('games')],['Hand Style','hand',()=>{style=(style+1)%3;paint()}],['Cardboard','glasses',()=>{vr=!vr;A=vr?W/2/H:W/H;cam.aspect=A;cam.updateProjectionMatrix();hud()}],
+  ['Flip Camera','flip',()=>{face=face=='user'?'environment':'user';camera()}],['Exit App','power',()=>App.exit()],['Add App','plus',()=>App.pick()],...JSON.parse(App.apps()).map(a=>[a.n,a.i,()=>App.launch(a.p)])];
+ const cols=m=='games'?4:5;
+ list.forEach(([l,ic,fn],i)=>{const b=panel(.5,.4,l,ic,fn),a=(i%cols-(cols-1)/2)*.25;
+  b.position.set(Math.sin(a)*2.2,.42-Math.floor(i/cols)*.45,-Math.cos(a)*2.2);b.rotation.y=-a;menu.add(b)});
+ const d=cam.getWorldDirection(new V());menu.rotation.set(T.MathUtils.clamp(Math.asin(d.y),-.8,.8),heading(),0,'YXZ');msg='Point, then push forward to select'}
+window.refresh=()=>{if(mode=='menu')open('menu')};
 function leave(){world.clear();game=null;scene.fog=null;cam.position.set(0,0,0)}
 window.goBack=()=>{if(mode=='web'){App.close();open('menu')}else if(mode=='game'){leave();open('games')}else if(mode=='games')open('menu');else open(mode=='menu'?'cam':'menu')};
 function web(u){if(vr)menu.children[5].userData.click();open('cam');mode='web';App.open(u)}
 
 // game engine
+const sc=document.createElement('canvas');sc.width=2;sc.height=256;const sg=sc.getContext('2d'),gr=sg.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#2f6fd0');gr.addColorStop(1,'#cfeaff');sg.fillStyle=gr;sg.fillRect(0,0,2,256);const sky=new T.CanvasTexture(sc);sky.colorSpace=T.SRGBColorSpace;
 let game,P,solids,items,score,time;
 const mat=c=>new T.MeshLambertMaterial({color:c,flatShading:true});
 function mesh(geo,col,x,y,z,parent=world){const m=new T.Mesh(geo,mat(col));m.position.set(x,y,z);parent.add(m);return m}
@@ -65,7 +65,7 @@ const left=(what)=>msg=items.length?what+' left: '+items.length:'You win! Press 
 const shoot=(m,move)=>{m.userData.click=()=>{score++;move()};items.push(m)};
 const GAMES=[
 ['Gorilla Obby','obby',()=>{box(0,-.5,0,4,1,4,0x44aa66);for(let i=1;i<14;i++)box(Math.sin(i)*.6,-.5+i%3*.2,-i*3.4-.5,2.4,1,2.4,i%2?0xff7755:0x7766ff);box(0,-.5,-50,6,1,6,0xffd23f);scenery(60)},
- ()=>msg=P.z<-47&&P.ground?'You win!':'Swing fists down to run, fast to jump'],
+ ()=>msg=P.z<-47&&P.ground?'You win!':'Swing fists to run. Sway open hand to look'],
 ['Hide and Seek','eye',()=>{ground();scenery(22);[[-8,-9],[10,-6],[-12,6],[7,11],[1,-15],[14,3]].forEach(([x,z],i)=>{box(x,1,z+1.2,2.6,2,1,0xb07a3c);add(person(x,z,[0xff4444,0x4477ff,0xffee33,0xff66cc,0xffffff,0x9944ff][i]))})},
  ()=>{take(1.3);left('Friends')}],
 ['Chill Apartment','sofa',()=>{box(0,-.5,0,12,1,12,0x9a6b48);for(const[x,z,w,d]of[[0,-6,12,.3],[0,6,12,.3],[-6,0,.3,12],[6,0,.3,12]])box(x,1.6,z,w,3.2,d,0xf1e3cf);
@@ -88,11 +88,15 @@ const GAMES=[
  dt=>{P.x=T.MathUtils.clamp(P.x,-4,4);items.forEach(m=>{m.position.z+=dt*(6+time*.1);m.rotation.x+=dt*6;if(Math.hypot(m.position.x-P.x,m.position.z-P.z)<.8)return play(8);if(m.position.z>3){m.position.set(P.x+Math.random()*4-2,1,-32);score++}});msg='Move fist left or right. Dodged: '+score}],
 ['Maze Escape','map',()=>{ground();['#########','#.....#G#','#.###.#.#','#.#...#.#','#.#.###.#','#...#...#','###.#.#.#','#S....#.#','#########'].forEach((row,j)=>[...row].forEach((ch,i)=>{const x=(i-1)*2.4,z=(j-7)*2.4;
  if(ch=='#')box(x,1.2,z,2.4,2.4,2.4,(i+j)%2?0x3d7d54:0x4f9466);if(ch=='G')game.goal=ball(x,1,z,.5,0xffd23f)}))},
- ()=>msg=Math.hypot(game.goal.position.x-P.x,game.goal.position.z-P.z)<1.2?'You escaped the maze!':'Find the golden ball']];
+ ()=>msg=Math.hypot(game.goal.position.x-P.x,game.goal.position.z-P.z)<1.2?'You escaped the maze!':'Find the golden ball'],
+['Ring Runner','circle-dot',()=>{ground(120);scenery(16);for(let i=1;i<=12;i++)add(mesh(new T.TorusGeometry(1,.1,8,24),0xffc43d,Math.sin(i)*4,1.5,-i*4))},
+ ()=>{take(1);left('Rings')}],
+['Mole Bop','crosshair',()=>{ground();scenery(14);for(let i=0;i<9;i++){const x=(i%3-1)*1.8,z=-3-Math.floor(i/3)*1.8;mesh(new T.CylinderGeometry(.6,.6,.1,16),0x4a3020,x,.05,z);const m=person(x,z,0x8a5a33);m.position.y=-1;shoot(m,()=>m.position.y=-1)}},
+ dt=>{items.forEach(m=>{if(m.position.y>-1)m.position.y-=dt*.5;else if(Math.random()<dt*.15)m.position.y=.7});msg='Push the moles. Score: '+score}]];
 function play(i){const yaw=(game?P.yaw:0)-heading();leave();menu.clear();mode='game';solids=[];items=[];score=time=0;game={i,tick:GAMES[i][3]};
- P={x:0,y:0,z:0,yaw,vx:0,vz:0,vy:0,ground:true};GAMES[i][2]();scene.fog=new T.Fog(0x9fd4f5,20,65)}
+ P={x:0,y:0,z:0,yaw,vx:0,vz:0,vy:0,ground:true,pitch:0};GAMES[i][2]();scene.fog=new T.Fog(0x9fd4f5,20,65)}
 function step(dt,stick){time+=dt;const h=heading(),fx=-Math.sin(h),fz=-Math.cos(h);
- let f=stick.y,s=0;if(game.i==8){s=stick.x;f=0}else P.yaw-=stick.x*dt*2;
+ const f=game.i==8?0:stick.y,s=stick.x;
  const k=1-Math.exp(-10*dt);if(P.ground){P.vx+=((fx*f-fz*s)*4.5-P.vx)*k;P.vz+=((fz*f+fx*s)*4.5-P.vz)*k}
  P.vy-=12*dt;const nx=P.x+P.vx*dt,nz=P.z+P.vz*dt,over=(b,x,z)=>Math.abs(x-b.x)<b.w/2+.25&&Math.abs(z-b.z)<b.d/2+.25,wall=b=>P.y<b.top-.35&&P.y+1.5>b.bot;
  if(!solids.some(b=>over(b,nx,P.z)&&wall(b)))P.x=nx;if(!solids.some(b=>over(b,P.x,nz)&&wall(b)))P.z=nz;
@@ -100,72 +104,83 @@ function step(dt,stick){time+=dt;const h=heading(),fx=-Math.sin(h),fz=-Math.cos(
  cam.position.set(P.x,P.y+1.5,P.z);if(P.y<-8)return play(game.i);game.tick(dt)}
 function jump(){if(mode!='game'||!P.ground)return;const h=heading();P.vy=5.5;P.vx=-Math.sin(h)*3.8;P.vz=-Math.cos(h)*3.8;P.ground=false}
 
-// 3D hands
-const PAIRS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-const STYLES=[[0x33e0ff,0xffffff,.006],[0xf1b48a,0xe59f76,.022],[0x9aa4b5,0xff8800,.015],[0x2b2b30,0x55555f,.032]];
-const top=m=>{m.material.depthTest=false;m.material.transparent=true;m.renderOrder=9;cam.add(m);return m};
-const hands=[0,1].map(()=>({seen:0,to:PAIRS.map(()=>new V()).slice(0,21),p:Array.from({length:21},()=>new V()),
- j:Array.from({length:21},()=>top(new T.Mesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial()))),
- b:PAIRS.map(()=>top(new T.Mesh(new T.CylinderGeometry(1,1,1,6),new T.MeshBasicMaterial())))}));
-function paint(){const[b,j]=STYLES[style];hands.forEach(h=>{h.b.forEach(m=>m.material.color.set(b));h.j.forEach(m=>m.material.color.set(j))})}paint();
-const laser=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0x33e0ff,depthTest:false}));
-laser.frustumCulled=false;laser.renderOrder=8;const dot=new T.Mesh(new T.SphereGeometry(.012),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));dot.renderOrder=10;scene.add(laser,dot);
+// solid 3D hands
+const PAIRS=[[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[17,18],[18,19],[19,20],[0,5],[0,9],[0,13],[0,17],[5,9],[9,13],[13,17],[2,5]];
+const RAD=[.27,.23,.18,.15,.12,.19,.15,.13,.11,.19,.15,.13,.11,.18,.14,.12,.1,.16,.13,.11,.09];
+const SKIN=[0xe8b49a,0xf2f2f2,0x35353a],hs=new T.Scene(),hg=new T.Group();hs.add(hg,new T.HemisphereLight(0xffffff,0x80605a,2.4));
+const hl=new T.DirectionalLight(0xffffff,1.2);hl.position.set(-1,2,3);hs.add(hl);
+const hands=[0,1].map(()=>{const mat=new T.MeshStandardMaterial({roughness:.65,side:T.DoubleSide}),add=geo=>{const m=new T.Mesh(geo,mat);m.frustumCulled=false;hg.add(m);return m};
+ return{mat,seen:0,sz:0,base:0,to:RAD.map(()=>new V()),p:RAD.map(()=>new V()),j:RAD.map(()=>add(new T.SphereGeometry(1,14,10))),
+  b:PAIRS.map(([a,b])=>add(new T.CylinderGeometry(RAD[b],RAD[a],1,12,1,true))),palm:add(new T.BufferGeometry()),arm:add(new T.CylinderGeometry(.27,.33,1,16))}});
+function paint(){hands.forEach(h=>h.mat.color.set(SKIN[style]))}paint();
+function shape(h,dt){const p=h.p;p.forEach((q,n)=>q.lerp(h.to[n],Math.min(1,dt*(18+q.distanceTo(h.to[n])*300))));
+ const u=p[0].distanceTo(p[9]);p.forEach((q,n)=>{h.j[n].position.copy(q);h.j[n].scale.setScalar(u*RAD[n])});
+ PAIRS.forEach(([a,b],i)=>{const m=h.b[i],d=p[b].clone().sub(p[a]),len=d.length();m.position.copy(p[a]).addScaledVector(d,.5);m.scale.set(u,len,u);m.quaternion.setFromUnitVectors(Y,d.normalize())});
+ h.palm.geometry.setFromPoints([0,1,5,0,5,9,0,9,13,0,13,17].map(n=>p[n]));h.palm.geometry.computeVertexNormals();
+ const d=p[9].clone().sub(p[0]).normalize();h.arm.position.copy(p[0]).addScaledVector(d,-u*.35);h.arm.scale.set(u,u*.7,u);h.arm.quaternion.setFromUnitVectors(Y,d)}
+const laser=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true,opacity:.8}));
+laser.frustumCulled=false;laser.renderOrder=8;const dot=new T.Mesh(new T.SphereGeometry(.014),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));dot.renderOrder=10;scene.add(laser,dot);
 
 const ray=new T.Raycaster(),ndc=new T.Vector2();
 function target(){ray.setFromCamera(ndc,cam);return ray.intersectObjects([back,...menu.children,...(items||[])].filter(o=>o.userData.click&&(mode=='game'||!items?.includes(o))),false)[0]}
 c.onpointerdown=e=>{const x=e.clientX/W;ndc.set((vr?(x*2)%1:x)*2-1,1-e.clientY/H*2);const t=target();t?t.object.userData.click():jump()};
 
-let AI,lastT=-1,lastAI=0,pinched=false,palm=0,latch=false,anchor=null,prevY=null,hover;
-function detect(now){if(!AI||v.readyState<2||v.currentTime==lastT||now-lastAI<33)return;lastT=v.currentTime;lastAI=now;
- const r=AI.detectForVideo(v,now),used=[];
- r.landmarks.forEach((l,i)=>{let s=r.handedness[i][0].categoryName=='Left'?0:1;if(used[s])s=1-s;used[s]=1;const h=hands[s],fresh=now-h.seen>250;h.seen=now;
-  l.forEach((q,n)=>{let x=(q.x-tex.offset.x)/tex.repeat.x;
-   const y=(q.y-(1-Math.abs(tex.repeat.y))/2)/tex.repeat.y;(h.to[n]||=new V()).set((x*2-1)*TAN*A,(1-y*2)*TAN,-1);if(fresh)h.p[n].copy(h.to[n])})})}
-function update(now,dt){let pointer,stop=false,stick={x:0,y:0},fisted=false;
- for(const h of hands){const on=now-h.seen<250;h.j.concat(h.b).forEach(m=>m.visible=on);if(!on)continue;const p=h.p;
-  p.forEach((q,n)=>q.lerp(h.to[n],Math.min(1,dt*(14+q.distanceTo(h.to[n])*250))));
-  const r=STYLES[style][2];p.forEach((q,n)=>{h.j[n].position.copy(q);h.j[n].scale.setScalar(Math.max(.008,r*(n%4?1:1.15)))});
-  PAIRS.forEach(([a,b],i)=>{const m=h.b[i],d=p[b].clone().sub(p[a]),len=d.length();m.position.copy(p[a]).addScaledVector(d,.5);m.scale.set(r,len,r);m.quaternion.setFromUnitVectors(Y,d.normalize())});
-  const size=p[0].distanceTo(p[9]),ext=[[8,6],[12,10],[16,14],[20,18]].map(([a,b])=>p[a].distanceTo(p[0])>p[b].distanceTo(p[0])*1.12);
-  const pinch=p[4].distanceTo(p[8])<size*(pinched?.55:.35)&&p[8].distanceTo(p[0])>size*1.1;
-  const fist=!pinch&&!ext.some(Boolean);
-  if(ext.every(Boolean)&&!pinch&&p[4].distanceTo(p[5])>size*.55)stop=true;
-  else if(fist&&mode=='game'&&!fisted){fisted=true;anchor||=p[9].clone();const d=p[9].clone().sub(anchor),dz=n=>Math.abs(n)<.04?0:T.MathUtils.clamp(n*5,-1,1);
-   if(game.i==0){const dy=prevY==null?0:prevY-p[9].y;prevY=p[9].y;if(dy>.055)jump();else if(dy>.006&&P.ground){const a=heading();P.vx-=Math.sin(a)*dy*25;P.vz-=Math.cos(a)*dy*25}stick={x:dz(d.x),y:Math.min(1,Math.hypot(P.vx,P.vz)/4.5)}}
+let AI,worker,ready=false,busy=false,lastT=-1,palm=0,latch=false,anchor=null,prevY=null,hover,armed=true,clicked=0,scrolling=false;
+function result(r){const now=performance.now(),used=[];busy=false;
+ r.landmarks.forEach((l,i)=>{let k=r.handedness[i][0].categoryName=='Left'?0:1;if(used[k])k=1-k;used[k]=1;const h=hands[k],fresh=now-h.seen>250;h.seen=now;
+  const f=l.map(q=>new V((((q.x-tex.offset.x)/tex.repeat.x)*2-1)*TAN*A,(1-(q.y-(1-tex.repeat.y)/2)/tex.repeat.y*2)*TAN,-1));
+  h.sz=f[0].distanceTo(f[5])+f[5].distanceTo(f[17])+f[0].distanceTo(f[17]);if(fresh)h.base=h.sz;
+  l.forEach((q,n)=>{h.to[n].copy(f[n]).multiplyScalar(1+(q.z||0)*.8);if(fresh)h.p[n].copy(h.to[n])})})}
+async function mainThread(){worker?.terminate();worker=null;ready=false;const files=await FilesetResolver.forVisionTasks('./wasm');
+ AI=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});ready=true;busy=false}
+function load(){worker=new Worker('worker.js');worker.onerror=mainThread;worker.onmessage=e=>{if(e.data.ready)ready=true;else if(e.data.err)mainThread();else result(e.data.r)}}
+function detect(now){if(!ready||busy||v.readyState<2||v.currentTime==lastT)return;lastT=v.currentTime;
+ if(!worker)return result(AI.detectForVideo(v,now));busy=true;
+ createImageBitmap(v,{resizeWidth:384,resizeHeight:Math.round(384*v.videoHeight/v.videoWidth),resizeQuality:'low'}).then(img=>worker.postMessage({img,t:now},[img]),()=>busy=false)}
+const send=a=>App.touch(a,(ndc.x+1)/2,(1-ndc.y)/2);
+function update(now,dt){let pointer,open2=false,stick={x:0,y:0},fisted=false,lx=0,ly=0,looks=0;
+ for(const h of hands){const on=now-h.seen<250;h.j.concat(h.b,h.palm,h.arm).forEach(m=>m.visible=on);if(!on){h.old=null;continue}
+  shape(h,dt);const p=h.p,ext=[[8,6],[12,10],[16,14],[20,18]].map(([a,b])=>p[a].distanceTo(p[0])>p[b].distanceTo(p[0])*1.12);
+  const open=ext.every(Boolean),fist=!ext.some(Boolean);
+  if(open){open2=true;if(mode=='game'&&h.old){lx+=p[9].x-h.old.x;ly+=p[9].y-h.old.y;looks++}h.old=p[9].clone()}else h.old=null;
+  if(fist&&mode=='game'&&!fisted){fisted=true;anchor||=p[9].clone();const d=p[9].clone().sub(anchor),dz=n=>Math.abs(n)<.04?0:T.MathUtils.clamp(n*6,-1,1);
+   if(game.i==0){const dy=prevY==null?0:prevY-p[9].y;prevY=p[9].y;if(dy>.055)jump();else if(dy>.006&&P.ground){const a=heading();P.vx-=Math.sin(a)*dy*25;P.vz-=Math.cos(a)*dy*25}stick={x:0,y:Math.min(1,Math.hypot(P.vx,P.vz)/4.5)}}
    else stick={x:dz(d.x),y:dz(d.y)}}
-  else if(!fist&&(!pointer||pinch))pointer={p,pinch}}
+  else if(!fist&&!open&&!pointer)pointer={h,p,two:ext[0]&&ext[1]&&!ext[2]&&!ext[3]}}
  if(!fisted){anchor=null;prevY=null}
- if(!stop){palm=0;latch=false}else if(!palm)palm=now;else if(!latch&&now-palm>1000){latch=true;if(mode=='cam'||mode=='menu')goBack();else{if(mode=='web')App.close();else leave();open('menu')}}
+ if(looks){P.yaw+=lx/looks*2.6;P.pitch=T.MathUtils.clamp(P.pitch-ly/looks*2,-1.1,1.1)}
+ if(!open2||mode=='game'||mode=='web'){palm=0;latch=false}else if(!palm)palm=now;else if(!latch&&now-palm>1000){latch=true;goBack()}
  laser.visible=dot.visible=false;if(hover){hover.scale.setScalar(hover==back?.8:1);hover=null}
- const pinch=!!pointer?.pinch;
- if(pointer){const p=pointer.p,q=p[5].clone().sub(p[0]).multiplyScalar(1.2).add(p[5]);
-  ndc.lerp(new T.Vector2(q.x/(TAN*A),q.y/TAN),Math.min(1,dt*18));
-  if(mode=='web')App.touch(pinch?(pinched?2:0):pinched?1:-1,(ndc.x+1)/2,(1-ndc.y)/2);
-  else{const t=target(),end=t?t.point:ray.ray.at(2.5,new V());const a=cam.localToWorld(p[8].clone());
-   laser.geometry.setFromPoints([a,end]);dot.position.copy(end);laser.visible=dot.visible=true;
-   if(t){hover=t.object;hover.scale.setScalar(hover==back?.9:1.12)}
-   if(pinch&&!pinched)t?t.object.userData.click():jump()}}
- else if(mode=='web'&&pinched)App.touch(1,(ndc.x+1)/2,(1-ndc.y)/2);
- pinched=pinch;return stick}
+ if(scrolling&&!(mode=='web'&&pointer?.two)){send(1);scrolling=false}
+ if(!pointer)return stick;
+ const{h,p}=pointer;h.base+=(h.sz-h.base)*Math.min(1,dt*4);const r=h.sz/h.base,moving=Math.abs(r-1)>.04;
+ if(!moving)armed=true;
+ const q=p[5].clone().sub(p[0]).multiplyScalar(1.6).add(p[5]),aim=new T.Vector2(q.x/(-q.z*TAN*A),q.y/(-q.z*TAN));
+ if(!moving)ndc.lerp(aim,Math.min(1,dt*(10+ndc.distanceTo(aim)*60)));
+ const push=armed&&!pointer.two&&now-clicked>500&&(face=='user'?r>1.1:r<.9);if(push){armed=false;clicked=now}
+ if(mode=='web'){if(pointer.two){ndc.copy(aim);send(scrolling?2:0);scrolling=true}else{send(-1);if(push){send(0);send(1)}}}
+ else{const t=target(),end=t?t.point:ray.ray.at(2.5,new V());laser.geometry.setFromPoints([cam.localToWorld(p[8].clone()),end]);dot.position.copy(end);laser.visible=dot.visible=true;
+  if(t){hover=t.object;hover.scale.setScalar(hover==back?.9:1.1)}if(push)t?t.object.userData.click():jump()}
+ return stick}
 
 let stream,last=0;
 async function camera(){stream?.getTracks().forEach(t=>t.stop());
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:960},height:{ideal:540},frameRate:{ideal:30}}});v.srcObject=stream;await v.play()}
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:640},height:{ideal:360},frameRate:{ideal:60}}});v.srcObject=stream;await v.play()}
+let frames=0,since=0,fps=0;
+function frame(now){frames++;if(now-since>1000){fps=frames;frames=0;since=now}const dt=Math.min(.05,(now-last)/1000);last=now;
  const va=(v.videoWidth||16)/(v.videoHeight||9),rx=Math.min(1,A/va),ry=Math.min(1,va/A);
  tex.repeat.set(face=='user'?-rx:rx,ry);tex.offset.set(face=='user'?(1+rx)/2:(1-rx)/2,(1-ry)/2);
- cam.quaternion.setFromAxisAngle(Y,mode=='game'?P.yaw:0).multiply(dev);cam.updateMatrixWorld();
+ cam.quaternion.setFromAxisAngle(Y,mode=='game'?P.yaw:0).multiply(dev);if(mode=='game')cam.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),P.pitch));cam.updateMatrixWorld();
  detect(now);const stick=update(now,dt);if(mode=='game')step(dt,stick);
- scene.background=mode=='game'?(scene.fog.color):tex;
+ scene.background=mode=='game'?sky:tex;
  const n=hands.filter(h=>now-h.seen<250).length,text=palm&&!latch?'Hold open palm...':n?msg:'Show your hand. '+msg;
- if(text!=shown)info.userData.draw(shown=text);
- cam.updateMatrixWorld();
- if(vr){R.setScissorTest(true);for(const e of[0,1]){R.setViewport(e*W/2,0,W/2,H);R.setScissor(e*W/2,0,W/2,H);R.render(scene,cam)}}
- else{R.setScissorTest(false);R.setViewport(0,0,W,H);R.render(scene,cam)}
+ const line=text+'  |  '+fps+' fps';if(line!=shown)info.userData.draw(shown=line);
+ cam.updateMatrixWorld();hg.position.copy(cam.position);hg.quaternion.copy(cam.quaternion);
+ const draw=()=>{R.clear();R.render(scene,cam);R.clearDepth();R.render(hs,cam)};
+ if(vr){R.setScissorTest(true);for(const e of[0,1]){R.setViewport(e*W/2,0,W/2,H);R.setScissor(e*W/2,0,W/2,H);draw()}}
+ else{R.setScissorTest(false);R.setViewport(0,0,W,H);draw()}
  requestAnimationFrame(frame)}
 open('cam');
-camera().then(async()=>{requestAnimationFrame(frame);const files=await FilesetResolver.forVisionTasks('./wasm');
- const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:2,
-  minHandDetectionConfidence:.4,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
- AI=await make('GPU').catch(()=>make('CPU'))}).catch(e=>alert(e.message));
+camera().then(()=>{load();requestAnimationFrame(frame)}).catch(e=>alert(e.message));
+window.resume=()=>{if(stream&&stream.getTracks()[0].readyState!='live'||v.paused)camera()};
 </script>
