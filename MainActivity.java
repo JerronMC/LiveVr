@@ -8,7 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
-  WebView main, web; View dot; long down;
+  WebView main, web; View dot; long down; android.widget.LinearLayout bar;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -44,8 +44,16 @@ public class MainActivity extends Activity {
     root.addView(main);
     int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
     root.addView(web, new FrameLayout.LayoutParams(w * 3 / 4, h * 4 / 5, Gravity.CENTER));
+    bar = new android.widget.LinearLayout(this); bar.setGravity(Gravity.CENTER);
+    for (String t : new String[]{"Back", "Close"}) {
+      android.widget.Button k = new android.widget.Button(this); k.setText(t);
+      k.setOnClickListener(x -> { if (t.equals("Back") && web.canGoBack()) web.goBack(); else js(); });
+      bar.addView(k);
+    }
+    root.addView(bar, new FrameLayout.LayoutParams(w * 3 / 4, h / 10, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+    bar.setVisibility(View.GONE);
     root.addView(dot, new FrameLayout.LayoutParams(28, 28));
-    web.setVisibility(View.GONE); dot.setVisibility(View.GONE);
+    web.setVisibility(View.GONE); bar.setVisibility(View.GONE); web.clearHistory(); dot.setVisibility(View.GONE);
     setContentView(root);
     if (checkSelfPermission("android.permission.CAMERA") == 0) start();
     else requestPermissions(new String[]{"android.permission.CAMERA"}, 1);
@@ -65,10 +73,10 @@ public class MainActivity extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(5894);
   }
   @JavascriptInterface public void open(String url) {
-    runOnUiThread(() -> { web.loadUrl(url); web.setVisibility(View.VISIBLE); });
+    runOnUiThread(() -> { web.loadUrl(url); web.setVisibility(View.VISIBLE); bar.setVisibility(View.VISIBLE); });
   }
   @JavascriptInterface public void close() {
-    runOnUiThread(() -> { web.loadUrl("about:blank"); web.setVisibility(View.GONE); dot.setVisibility(View.GONE); });
+    runOnUiThread(() -> { web.loadUrl("about:blank"); web.setVisibility(View.GONE); bar.setVisibility(View.GONE); web.clearHistory(); dot.setVisibility(View.GONE); });
   }
   // action: 0 down, 1 up, 2 move, -1 hover
   @JavascriptInterface public void touch(int action, float fx, float fy) {
@@ -76,13 +84,22 @@ public class MainActivity extends Activity {
       float x = fx * main.getWidth(), y = fy * main.getHeight();
       dot.setVisibility(View.VISIBLE); dot.setX(x - 14); dot.setY(y - 14);
       if (action < 0) return;
+      if (y < bar.getBottom()) {
+        if (action == 0) for (int i = 0; i < bar.getChildCount(); i++) {
+          View k = bar.getChildAt(i); float l = bar.getLeft() + k.getLeft();
+          if (x >= l && x < l + k.getWidth()) { k.performClick(); break; }
+        }
+        return;
+      }
       long now = SystemClock.uptimeMillis();
       if (action == 0) down = now;
       MotionEvent e = MotionEvent.obtain(down, now, action, x - web.getX(), y - web.getY(), 0);
       web.dispatchTouchEvent(e); e.recycle();
     });
   }
+  void js() { main.evaluateJavascript("goBack()", null); }
+  @JavascriptInterface public void exit() { runOnUiThread(this::finish); }
   @Override public void onBackPressed() {
-    if (web.getVisibility() == View.VISIBLE) close(); else super.onBackPressed();
+    if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else js();
   }
 }
