@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void launch(String p) {
     runOnUiThread(() -> { android.content.Intent i = getPackageManager().getLaunchIntentForPackage(p); if (i != null) startActivity(i); });
   }
+  @Override protected void onPause() { super.onPause(); if (main != null) main.evaluateJavascript("window.halt&&halt()", null); }
   @Override protected void onResume() { super.onResume(); if (main != null) main.evaluateJavascript("window.resume&&resume()", null); }
   void js() { main.evaluateJavascript("goBack()", null); }
   @JavascriptInterface public void exit() { runOnUiThread(this::finish); }

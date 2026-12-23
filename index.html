@@ -1,13 +1,13 @@
 <!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="margin:0;background:#000;overflow:hidden"><canvas id="c" style="width:100vw;height:100vh;touch-action:none"></canvas>
-<video id="v" playsinline muted style="position:fixed;width:2px;opacity:0"></video>
+<body style="margin:0;background:#000;overflow:hidden"><canvas id="c" style="position:fixed;top:0;left:0;width:100vw;height:100vh;touch-action:none"></canvas>
+<video id="v" playsinline muted style="position:fixed;top:0;left:0;width:100vw;height:100vh;object-fit:cover;z-index:-1"></video><video id="v2" playsinline muted style="position:fixed;top:0;left:0;width:100vw;height:100vh;object-fit:cover;z-index:-1;display:none"></video>
 <script type="module">
 import {FilesetResolver,HandLandmarker} from './vision.js';
 import * as T from './three.js';
 const V=T.Vector3,W=innerWidth,H=innerHeight,TAN=Math.tan(32.5*Math.PI/180);
 let A=W/H,vr=false,face='environment',mode='cam',msg='',style=0;
-const R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance'});
-R.setPixelRatio(Math.min(devicePixelRatio,1.25));R.autoClear=false;R.setSize(W,H,false);
+const R=new T.WebGLRenderer({canvas:c,alpha:true,antialias:false,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,1));R.autoClear=false;R.setSize(W,H,false);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,A,.05,200);scene.add(cam,new T.HemisphereLight(0xffffff,0x556688,2.6));
 const sun=new T.DirectionalLight(0xfff0dd,1.4);sun.position.set(3,8,4);scene.add(sun);
 let world=new T.Group(),menu=new T.Group();scene.add(world,menu);
@@ -40,7 +40,8 @@ function open(m){mode=m;menu.clear();if(m=='cam'){msg='Open palm 1 second for th
  const cols=m=='games'?4:5;
  list.forEach(([l,ic,fn],i)=>{const b=panel(.5,.4,l,ic,fn),a=(i%cols-(cols-1)/2)*.25;
   b.position.set(Math.sin(a)*2.2,.42-Math.floor(i/cols)*.45,-Math.cos(a)*2.2);b.rotation.y=-a;menu.add(b)});
- const d=cam.getWorldDirection(new V());menu.rotation.set(T.MathUtils.clamp(Math.asin(d.y),-.8,.8),heading(),0,'YXZ');msg='Point, then push forward to select'}
+ const head=panel(1.1,.14,(m=='games'?'Games':'Live VR')+'   '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),null);head.position.set(0,.76,-2.2);menu.add(head);
+ const d=cam.getWorldDirection(new V());menu.rotation.set(T.MathUtils.clamp(Math.asin(d.y),-.8,.8),heading(),0,'YXZ');msg='Point and hold your fingertip on a button'}
 window.refresh=()=>{if(mode=='menu')open('menu')};
 function leave(){world.clear();game=null;scene.fog=null;cam.position.set(0,0,0)}
 window.goBack=()=>{if(mode=='web'){App.close();open('menu')}else if(mode=='game'){leave();open('games')}else if(mode=='games')open('menu');else open(mode=='menu'?'cam':'menu')};
@@ -109,8 +110,8 @@ const PAIRS=[[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[1
 const RAD=[.27,.23,.18,.15,.12,.19,.15,.13,.11,.19,.15,.13,.11,.18,.14,.12,.1,.16,.13,.11,.09];
 const SKIN=[0xe8b49a,0xf2f2f2,0x35353a],hs=new T.Scene(),hg=new T.Group();hs.add(hg,new T.HemisphereLight(0xffffff,0x80605a,2.4));
 const hl=new T.DirectionalLight(0xffffff,1.2);hl.position.set(-1,2,3);hs.add(hl);
-const hands=[0,1].map(()=>{const mat=new T.MeshStandardMaterial({roughness:.65,side:T.DoubleSide}),add=geo=>{const m=new T.Mesh(geo,mat);m.frustumCulled=false;hg.add(m);return m};
- return{mat,seen:0,sz:0,base:0,to:RAD.map(()=>new V()),p:RAD.map(()=>new V()),j:RAD.map(()=>add(new T.SphereGeometry(1,14,10))),
+const hands=[0,1].map(()=>{const mat=new T.MeshLambertMaterial({side:T.DoubleSide}),add=geo=>{const m=new T.Mesh(geo,mat);m.frustumCulled=false;hg.add(m);return m};
+ return{mat,seen:0,sz:0,base:0,to:RAD.map(()=>new V()),p:RAD.map(()=>new V()),j:RAD.map(()=>add(new T.SphereGeometry(1,12,9))),
   b:PAIRS.map(([a,b])=>add(new T.CylinderGeometry(RAD[b],RAD[a],1,12,1,true))),palm:add(new T.BufferGeometry()),arm:add(new T.CylinderGeometry(.27,.33,1,16))}});
 function paint(){hands.forEach(h=>h.mat.color.set(SKIN[style]))}paint();
 function shape(h,dt){const p=h.p;p.forEach((q,n)=>q.lerp(h.to[n],Math.min(1,dt*(18+q.distanceTo(h.to[n])*300))));
@@ -118,25 +119,23 @@ function shape(h,dt){const p=h.p;p.forEach((q,n)=>q.lerp(h.to[n],Math.min(1,dt*(
  PAIRS.forEach(([a,b],i)=>{const m=h.b[i],d=p[b].clone().sub(p[a]),len=d.length();m.position.copy(p[a]).addScaledVector(d,.5);m.scale.set(u,len,u);m.quaternion.setFromUnitVectors(Y,d.normalize())});
  h.palm.geometry.setFromPoints([0,1,5,0,5,9,0,9,13,0,13,17].map(n=>p[n]));h.palm.geometry.computeVertexNormals();
  const d=p[9].clone().sub(p[0]).normalize();h.arm.position.copy(p[0]).addScaledVector(d,-u*.35);h.arm.scale.set(u,u*.7,u);h.arm.quaternion.setFromUnitVectors(Y,d)}
-const laser=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true,opacity:.8}));
-laser.frustumCulled=false;laser.renderOrder=8;const dot=new T.Mesh(new T.SphereGeometry(.014),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));dot.renderOrder=10;scene.add(laser,dot);
-
+const dot=new T.Mesh(new T.RingGeometry(.014,.02,24),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));dot.renderOrder=10;cam.add(dot);
 const ray=new T.Raycaster(),ndc=new T.Vector2();
 function target(){ray.setFromCamera(ndc,cam);return ray.intersectObjects([back,...menu.children,...(items||[])].filter(o=>o.userData.click&&(mode=='game'||!items?.includes(o))),false)[0]}
 c.onpointerdown=e=>{const x=e.clientX/W;ndc.set((vr?(x*2)%1:x)*2-1,1-e.clientY/H*2);const t=target();t?t.object.userData.click():jump()};
 
-let AI,worker,ready=false,busy=false,lastT=-1,palm=0,latch=false,anchor=null,prevY=null,hover,armed=true,clicked=0,scrolling=false;
+let AI,worker,ready=false,busy=false,lastT=-1,palm=0,latch=false,anchor=null,prevY=null,hover,armed=true,clicked=0,scrolling=false,lastAt=0,held=null,since0=0,done=false,still=null,stillId=0;
 function result(r){const now=performance.now(),used=[];busy=false;
  r.landmarks.forEach((l,i)=>{let k=r.handedness[i][0].categoryName=='Left'?0:1;if(used[k])k=1-k;used[k]=1;const h=hands[k],fresh=now-h.seen>250;h.seen=now;
   const f=l.map(q=>new V((((q.x-tex.offset.x)/tex.repeat.x)*2-1)*TAN*A,(1-(q.y-(1-tex.repeat.y)/2)/tex.repeat.y*2)*TAN,-1));
   h.sz=f[0].distanceTo(f[5])+f[5].distanceTo(f[17])+f[0].distanceTo(f[17]);if(fresh)h.base=h.sz;
   l.forEach((q,n)=>{h.to[n].copy(f[n]).multiplyScalar(1+(q.z||0)*.8);if(fresh)h.p[n].copy(h.to[n])})})}
 async function mainThread(){worker?.terminate();worker=null;ready=false;const files=await FilesetResolver.forVisionTasks('./wasm');
- AI=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});ready=true;busy=false}
+ AI=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2});ready=true;busy=false}
 function load(){worker=new Worker('worker.js');worker.onerror=mainThread;worker.onmessage=e=>{if(e.data.ready)ready=true;else if(e.data.err)mainThread();else result(e.data.r)}}
-function detect(now){if(!ready||busy||v.readyState<2||v.currentTime==lastT)return;lastT=v.currentTime;
+function detect(now){if(!ready||busy||v.readyState<2||v.currentTime==lastT||now-lastAt<(hands.some(h=>now-h.seen<500)?60:200))return;lastT=v.currentTime;lastAt=now;
  if(!worker)return result(AI.detectForVideo(v,now));busy=true;
- createImageBitmap(v,{resizeWidth:384,resizeHeight:Math.round(384*v.videoHeight/v.videoWidth),resizeQuality:'low'}).then(img=>worker.postMessage({img,t:now},[img]),()=>busy=false)}
+ createImageBitmap(v,{resizeWidth:320,resizeHeight:Math.round(320*v.videoHeight/v.videoWidth),resizeQuality:'low'}).then(img=>worker.postMessage({img,t:now},[img]),()=>busy=false)}
 const send=a=>App.touch(a,(ndc.x+1)/2,(1-ndc.y)/2);
 function update(now,dt){let pointer,open2=false,stick={x:0,y:0},fisted=false,lx=0,ly=0,looks=0;
  for(const h of hands){const on=now-h.seen<250;h.j.concat(h.b,h.palm,h.arm).forEach(m=>m.visible=on);if(!on){h.old=null;continue}
@@ -148,33 +147,40 @@ function update(now,dt){let pointer,open2=false,stick={x:0,y:0},fisted=false,lx=
    else stick={x:dz(d.x),y:dz(d.y)}}
   else if(!fist&&!open&&!pointer)pointer={h,p,two:ext[0]&&ext[1]&&!ext[2]&&!ext[3]}}
  if(!fisted){anchor=null;prevY=null}
- if(looks){P.yaw+=lx/looks*2.6;P.pitch=T.MathUtils.clamp(P.pitch-ly/looks*2,-1.1,1.1)}
+ if(mode=='game'){const e=Math.exp(-8*dt);P.tx=(P.tx||0)*e+(looks?lx/looks*22:0);P.ty=(P.ty||0)*e+(looks?ly/looks*16:0);P.yaw+=P.tx*dt;P.pitch=T.MathUtils.clamp(P.pitch-P.ty*dt,-1.1,1.1)}
  if(!open2||mode=='game'||mode=='web'){palm=0;latch=false}else if(!palm)palm=now;else if(!latch&&now-palm>1000){latch=true;goBack()}
- laser.visible=dot.visible=false;if(hover){hover.scale.setScalar(hover==back?.8:1);hover=null}
+ if(mode=='game')for(const h of hands)if(now-h.seen<250)for(const n of[4,8,12,16,20]){const q=h.p[n];
+  ray.setFromCamera(new T.Vector2(q.x/(-q.z*TAN*A),q.y/(-q.z*TAN)),cam);const o=ray.intersectObjects(items,false).find(x=>x.object.userData.click)?.object;
+  if(o&&now-(o.userData.at||0)>800){o.userData.at=now;o.userData.click()}}
+ dot.visible=false;if(hover){hover.scale.setScalar(hover==back?.8:1);hover=null}
  if(scrolling&&!(mode=='web'&&pointer?.two)){send(1);scrolling=false}
- if(!pointer)return stick;
- const{h,p}=pointer;h.base+=(h.sz-h.base)*Math.min(1,dt*4);const r=h.sz/h.base,moving=Math.abs(r-1)>.04;
- if(!moving)armed=true;
- const q=p[5].clone().sub(p[0]).multiplyScalar(1.6).add(p[5]),aim=new T.Vector2(q.x/(-q.z*TAN*A),q.y/(-q.z*TAN));
- if(!moving)ndc.lerp(aim,Math.min(1,dt*(10+ndc.distanceTo(aim)*60)));
- const push=armed&&!pointer.two&&now-clicked>500&&(face=='user'?r>1.1:r<.9);if(push){armed=false;clicked=now}
- if(mode=='web'){if(pointer.two){ndc.copy(aim);send(scrolling?2:0);scrolling=true}else{send(-1);if(push){send(0);send(1)}}}
- else{const t=target(),end=t?t.point:ray.ray.at(2.5,new V());laser.geometry.setFromPoints([cam.localToWorld(p[8].clone()),end]);dot.position.copy(end);laser.visible=dot.visible=true;
-  if(t){hover=t.object;hover.scale.setScalar(hover==back?.9:1.1)}if(push)t?t.object.userData.click():jump()}
+ if(!pointer){held=null;return stick}
+ let h;const{p,two}=pointer,tip=p[8],aim=new T.Vector2(tip.x/(-tip.z*TAN*A),tip.y/(-tip.z*TAN));
+ ndc.lerp(aim,Math.min(1,dt*(14+ndc.distanceTo(aim)*80)));
+ dot.visible=true;dot.position.set(ndc.x*TAN*A,ndc.y*TAN,-1);
+ let key=null,t=null,wait=700;
+ if(mode=='web'){if(two){send(scrolling?2:0);scrolling=true}else{send(-1);if(!still||still.distanceTo(ndc)>.06){still=ndc.clone();stillId++}key=stillId}}
+ else{t=target();if(t){hover=key=t.object;hover.scale.setScalar(hover==back?.9:1.12);if(mode=='game'&&items.includes(key))wait=250}}
+ if(key!==held){held=key;since0=now;done=false}
+ const k=key!=null&&!done?Math.min(1,(now-since0)/wait):0;dot.scale.setScalar(1.6-k);
+ if(k>=1){done=true;if(mode=='web'){send(0);send(1)}else t.object.userData.click()}
+ else if(mode=='game'&&!t){h=pointer.h;h.base+=(h.sz-h.base)*Math.min(1,dt*4);const r=h.sz/h.base;if(Math.abs(r-1)<.04)armed=true;else if(armed&&(face=='user'?r>1.1:r<.9)){armed=false;jump()}}
  return stick}
 
 let stream,last=0;
 async function camera(){stream?.getTracks().forEach(t=>t.stop());
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:640},height:{ideal:360},frameRate:{ideal:60}}});v.srcObject=stream;await v.play()}
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:480},height:{ideal:270},frameRate:{ideal:30}}});v.srcObject=v2.srcObject=stream;await v.play();v2.play()}
 let frames=0,since=0,fps=0;
-function frame(now){frames++;if(now-since>1000){fps=frames;frames=0;since=now}const dt=Math.min(.05,(now-last)/1000);last=now;
+function frame(now){if(now-last<15){requestAnimationFrame(frame);return}frames++;if(now-since>1000){fps=frames;frames=0;since=now}const dt=Math.min(.05,(now-last)/1000);last=now;
  const va=(v.videoWidth||16)/(v.videoHeight||9),rx=Math.min(1,A/va),ry=Math.min(1,va/A);
  tex.repeat.set(face=='user'?-rx:rx,ry);tex.offset.set(face=='user'?(1+rx)/2:(1-rx)/2,(1-ry)/2);
  cam.quaternion.setFromAxisAngle(Y,mode=='game'?P.yaw:0).multiply(dev);if(mode=='game')cam.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),P.pitch));cam.updateMatrixWorld();
  detect(now);const stick=update(now,dt);if(mode=='game')step(dt,stick);
- scene.background=mode=='game'?sky:tex;
+ scene.background=mode=='game'?sky:null;
+ const cs=v.style,flip=face=='user'?'scaleX(-1)':'';cs.display=mode=='game'?'none':'';cs.width=vr?'50vw':'100vw';cs.transform=v2.style.transform=flip;
+ v2.style.display=vr&&mode!='game'?'':'none';v2.style.width='50vw';v2.style.left='50vw';
  const n=hands.filter(h=>now-h.seen<250).length,text=palm&&!latch?'Hold open palm...':n?msg:'Show your hand. '+msg;
- const line=text+'  |  '+fps+' fps';if(line!=shown)info.userData.draw(shown=line);
+ const line=text+'  |  '+fps+' fps'+(ready&&!worker?' (slow mode)':'');if(line!=shown)info.userData.draw(shown=line);
  cam.updateMatrixWorld();hg.position.copy(cam.position);hg.quaternion.copy(cam.quaternion);
  const draw=()=>{R.clear();R.render(scene,cam);R.clearDepth();R.render(hs,cam)};
  if(vr){R.setScissorTest(true);for(const e of[0,1]){R.setViewport(e*W/2,0,W/2,H);R.setScissor(e*W/2,0,W/2,H);draw()}}
@@ -182,5 +188,6 @@ function frame(now){frames++;if(now-since>1000){fps=frames;frames=0;since=now}co
  requestAnimationFrame(frame)}
 open('cam');
 camera().then(()=>{load();requestAnimationFrame(frame)}).catch(e=>alert(e.message));
+window.halt=()=>stream?.getTracks().forEach(t=>t.stop());
 window.resume=()=>{if(stream&&stream.getTracks()[0].readyState!='live'||v.paused)camera()};
 </script>

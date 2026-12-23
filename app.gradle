@@ -2,6 +2,6 @@ plugins { id 'com.android.application' version '8.5.2' }
 android {
   namespace 'com.ron.livevr'
   compileSdk 34
-  defaultConfig { applicationId 'com.ron.livevr'; minSdk 26; targetSdk 34; versionCode 3; versionName '3.0' }
+  defaultConfig { applicationId 'com.ron.livevr'; minSdk 26; targetSdk 34; versionCode 6; versionName '6.0' }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.11.0' }
