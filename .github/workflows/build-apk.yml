@@ -18,7 +18,7 @@ jobs:
           cp AndroidManifest.xml $M/
           cp MainActivity.java $M/java/com/ron/livevr/
           cp icon.xml $M/res/drawable/
-          cp index.html $A/
+          cp index.html worker.js $A/
           cd deps
           get() { mkdir $1 && npm pack $2 --silent | xargs -I F tar -xzf F -C $1; }
           get mp @mediapipe/tasks-vision@0.10.14
@@ -27,9 +27,10 @@ jobs:
           get si simple-icons@13.21.0
           cd ..
           cp deps/mp/package/vision_bundle.mjs $A/vision.js
+          cp deps/mp/package/vision_bundle.cjs $A/vision_cjs.js
           cp deps/mp/package/wasm/* $A/wasm/
           cp deps/three/package/build/three.module.js $A/three.js
-          for p in globe:globe gamepad:gamepad-2 glasses:glasses flip:switch-camera hand:hand power:power obby:footprints eye:eye sofa:sofa coins:coins flame:flame circle-dot:circle-dot crosshair:crosshair users:users shield:shield map:map; do
+          for p in globe:globe gamepad:gamepad-2 glasses:glasses flip:switch-camera hand:hand power:power obby:footprints eye:eye sofa:sofa coins:coins flame:flame circle-dot:circle-dot crosshair:crosshair users:users shield:shield map:map plus:plus; do
             sed -e 's/currentColor/#ffffff/g' -e 's/width="24"/width="96"/' -e 's/height="24"/height="96"/' deps/lu/package/icons/${p#*:}.svg > $A/${p%:*}.svg
           done
           sed 's/<svg /<svg width="96" height="96" fill="#ff0033" /' deps/si/package/icons/youtube.svg > $A/youtube.svg
