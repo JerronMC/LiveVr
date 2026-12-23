@@ -1,0 +1,42 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Prepare project
+        run: |
+          M=app/src/main
+          A=$M/assets
+          mkdir -p $A/wasm $M/java/com/ron/livevr $M/res/drawable deps
+          cp app.gradle app/build.gradle
+          cp AndroidManifest.xml $M/
+          cp MainActivity.java $M/java/com/ron/livevr/
+          cp icon.xml $M/res/drawable/
+          cp index.html $A/
+          cd deps
+          get() { mkdir $1 && npm pack $2 --silent | xargs -I F tar -xzf F -C $1; }
+          get mp @mediapipe/tasks-vision@0.10.14
+          get three three@0.160.0
+          get lu lucide-static@0.383.0
+          get si simple-icons@13.21.0
+          cd ..
+          cp deps/mp/package/vision_bundle.mjs $A/vision.js
+          cp deps/mp/package/wasm/* $A/wasm/
+          cp deps/three/package/build/three.module.js $A/three.js
+          for p in globe:globe gamepad:gamepad-2 glasses:glasses flip:switch-camera obby:footprints eye:eye sofa:sofa back:arrow-left; do
+            sed -e 's/currentColor/#ffffff/g' -e 's/width="24"/width="96"/' -e 's/height="24"/height="96"/' deps/lu/package/icons/${p#*:}.svg > $A/${p%:*}.svg
+          done
+          sed 's/<svg /<svg width="96" height="96" fill="#ff0033" /' deps/si/package/icons/youtube.svg > $A/youtube.svg
+          sed 's/<svg /<svg width="96" height="96" fill="#1ed760" /' deps/si/package/icons/spotify.svg > $A/spotify.svg
+          curl -fL -o $A/hand.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveVR-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,124 @@
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;touch-action:none"></canvas>
+<video id="v" playsinline muted style="position:fixed;width:2px;opacity:0"></video>
+<script type="module">
+import {FilesetResolver,HandLandmarker} from './vision.js';
+import * as T from './three.js';
+const W=1280,H=Math.round(W*innerHeight/innerWidth),x=c.getContext('2d');
+c.width=W;c.height=H;
+const s=new OffscreenCanvas(W,H),g=s.getContext('2d');
+const R=new T.WebGLRenderer({antialias:true});R.setSize(W,H,false);
+const cam=new T.PerspectiveCamera(75,W/H,.1,200);cam.rotation.order='YXZ';
+
+let mode='cam',vr=false,face='environment',msg='Show your open palm to open the menu';
+const icons={};for(const n of ['youtube','spotify','globe','gamepad','glasses','flip','obby','eye','sofa','back']){icons[n]=new Image();icons[n].src=n+'.svg'}
+
+const menus={
+ menu:[['YouTube','youtube',()=>web('https://m.youtube.com')],['Spotify','spotify',()=>web('https://open.spotify.com')],
+  ['Browser','globe',()=>web('https://www.google.com')],['Games  >','gamepad',()=>mode='games'],
+  ['Cardboard','glasses',()=>vr=!vr],['Flip Camera','flip',()=>{face=face=='user'?'environment':'user';camera()}]],
+ games:[['Gorilla Obby','obby',()=>play('obby')],['Hide and Seek','eye',()=>play('hide')],
+  ['Chill Apartment','sofa',()=>play('home')],['Back','back',()=>mode='menu']]};
+function web(u){vr=false;mode='web';App.open(u)}
+const rect=i=>{const n=menus[mode].length,cols=Math.min(n,3),w=W*.19,h=H*.27,col=i%cols,o=col-(cols-1)/2;
+ return[W/2+o*(w+24)-w/2,H*.2+Math.floor(i/3)*(h+24)+Math.abs(o)*14,w,h]};
+const hit=(px,py)=>menus[mode]?.findIndex((_,i)=>{const[a,b,w,h]=rect(i);return px>a&&px<a+w&&py>b&&py<b+h})??-1;
+function press(px,py){const i=hit(px,py);if(i>=0)menus[mode][i][2]()}
+c.onpointerdown=e=>press(e.clientX/innerWidth*W,e.clientY/innerHeight*H);
+
+let scene,boxes,friends,kind,P;
+function box(px,py,pz,w,h,d,col,solid=true){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:col}));
+ m.position.set(px,py,pz);scene.add(m);if(solid)boxes.push({px,pz,w,d,top:py+h/2,bot:py-h/2});return m}
+function play(k){kind=k;mode='game';boxes=[];friends=[];scene=new T.Scene();
+ scene.background=new T.Color(k=='home'?0x2a2233:0x87c8f0);
+ scene.add(new T.HemisphereLight(0xffffff,0x445566,2.5));
+ P={x:0,y:0,z:0,yaw:0,v:0,vy:0,ground:true};
+ msg='Make a fist and pull down to move, sideways to turn, pull fast to jump';
+ if(k=='obby'){box(0,-.5,0,4,1,4,0x44aa66);
+  for(let i=1;i<14;i++)box(Math.sin(i)*.6,-.5+i%3*.2,-i*3.4-.5,2.4,1,2.4,i%2?0xff7755:0x7766ff);
+  box(0,-.5,-50,6,1,6,0xffd23f)}
+ if(k=='hide'){box(0,-.5,0,40,1,40,0x55aa55);
+  [[-8,-9],[10,-6],[-12,6],[7,11],[1,-15]].forEach(([a,b],i)=>{box(a,1,b+1.2,2.6,2,1,0x996633);
+   const f=box(a,.6,b,.7,1.2,.7,[0xff4444,0x4477ff,0xffee33,0xff66cc,0xffffff][i],false);
+   f.add(new T.Mesh(new T.SphereGeometry(.4),f.material));f.children[0].position.y=.95;friends.push(f)})}
+ if(k=='home'){box(0,-.5,0,12,1,12,0x8a6242);
+  for(const[a,b,w,d]of[[0,-6,12,.3],[0,6,12,.3],[-6,0,.3,12],[6,0,.3,12]])box(a,1.5,b,w,3,d,0xe8d8c0);
+  box(0,.3,-2.5,3,.6,1.2,0x3366aa);box(0,.9,-3.1,3,.8,.3,0x3366aa);box(0,.4,-4.2,1.6,.1,.8,0x553322);
+  box(0,1.7,-5.8,3,1.6,.1,0x111122);box(0,1.7,-5.72,2.7,1.35,.05,0x44ccff,false);
+  box(-4,1,-4,.15,2,.15,0x222222);box(-4,2.2,-4,.8,.5,.8,0xffdd88);box(4,.35,2,2,.7,3,0xaa4466);box(4.5,.6,-4,.8,1.2,.8,0x338844)}}
+function step(dt){
+ P.vy-=12*dt;if(P.ground)P.v*=Math.exp(-3*dt);
+ const nx=P.x-Math.sin(P.yaw)*P.v*dt,nz=P.z-Math.cos(P.yaw)*P.v*dt,ny=P.y+P.vy*dt;
+ const over=(b,a,z)=>Math.abs(a-b.px)<b.w/2+.25&&Math.abs(z-b.pz)<b.d/2+.25;
+ if(!boxes.some(b=>over(b,nx,nz)&&P.y<b.top-.35&&P.y+1.5>b.bot)){P.x=nx;P.z=nz}else P.v=0;
+ P.y=ny;P.ground=false;
+ for(const b of boxes)if(over(b,P.x,P.z)&&P.vy<=0&&P.y<=b.top&&P.y>b.top-.4){P.y=b.top;P.vy=0;P.ground=true}
+ if(P.y<-8)play(kind);
+ if(kind=='obby'&&P.z<-48&&P.ground)msg='You win! Show your palm for the menu';
+ if(kind=='hide'){friends=friends.filter(f=>{const near=Math.hypot(f.position.x-P.x,f.position.z-P.z)<1.3;if(near)scene.remove(f);return!near});
+  msg=friends.length?'Friends left to find: '+friends.length:'You found everyone!'}
+ cam.position.set(P.x,P.y+1.5,P.z);cam.rotation.set(-.15,P.yaw,0);R.render(scene,cam);g.drawImage(R.domElement,0,0,W,H)}
+
+let stream;
+async function camera(){stream?.getTracks().forEach(t=>t.stop());
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+ v.srcObject=stream;await v.play()}
+
+const bones=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),prev={};
+let cur={x:W/2,y:H/2},pinched=false,since=0,palmAt=0,latch=false,hands=[],sides=[],lastT=-1,last=0,AI;
+function track(now){
+ let stop=false,pointer=null;const seen={};
+ hands.forEach((p,i)=>{
+  const palm=d(p[0],p[9]),up=[[8,6],[12,10],[16,14],[20,18]].map(([a,b])=>d(p[a],p[0])>d(p[b],p[0])*1.15);
+  const pinch=d(p[4],p[8])<palm*(pinched?.5:.33)&&d(p[8],p[0])>palm*1.1;
+  if(up.every(Boolean)&&!pinch&&d(p[4],p[5])>palm*.5)stop=true;
+  else if(!pointer&&(pinch||(up[0]&&!up[1]&&!up[2]&&!up[3])))pointer={p,pinch};
+  const k=sides[i],fist=!up.some(Boolean),o=prev[k];
+  if(mode=='game'&&fist&&o){const dx=(p[9].x-o.x)/W,dy=(p[9].y-o.y)/H;
+   P.yaw+=dx*3;if(dy>.005)P.v=Math.min(5,P.v+dy*22);
+   if(dy>.05&&P.ground){P.vy=5.5;P.v=3.8;P.ground=false}}
+  if(fist)seen[k]=p[9]});
+ for(const k of['Left','Right'])prev[k]=seen[k];
+ if(!stop){palmAt=0;latch=false}else if(!palmAt)palmAt=now;
+ else if(!latch&&now-palmAt>700){latch=true;if(mode=='web')App.close();
+  mode=mode=='cam'?'menu':mode=='menu'?'cam':'menu';msg='Point to aim, touch thumb to fingertip to click'}
+ const pinch=!!pointer?.pinch;
+ if(pinch&&!pinched)since=now;
+ if(pointer&&!(pinch&&now-since<250)){const a=pointer.p[5],b=pointer.p[8],tx=b.x+(b.x-a.x)*1.2,ty=b.y+(b.y-a.y)*1.2;
+  const f=Math.min(.8,Math.max(.2,Math.hypot(tx-cur.x,ty-cur.y)/200));cur.x+=(tx-cur.x)*f;cur.y+=(ty-cur.y)*f}
+ if(mode=='web')App.touch(pinch?(pinched?2:0):pinched?1:-1,cur.x/W,cur.y/H);
+ else if(pinch&&!pinched)press(cur.x,cur.y);
+ pinched=pinch;return pointer}
+
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const vw=v.videoWidth||16,vh=v.videoHeight||9,k=Math.max(W/vw,H/vh),ox=(W-vw*k)/2,oy=(H-vh*k)/2,flip=face=='user';
+ if(AI&&v.readyState>1&&v.currentTime!=lastT){lastT=v.currentTime;const r=AI.detectForVideo(v,now);
+  sides=r.handedness.map(h=>h[0].categoryName);
+  hands=r.landmarks.map(l=>l.map(q=>({x:flip?W-ox-q.x*vw*k:ox+q.x*vw*k,y:oy+q.y*vh*k})))}
+ const pointer=track(now);
+ if(mode=='game')step(dt);else{g.save();if(flip){g.translate(W,0);g.scale(-1,1)}g.drawImage(v,ox,oy,vw*k,vh*k);g.restore()}
+ g.textAlign='center';
+ menus[mode]?.forEach(([label,icon],i)=>{const[a,b,w,h]=rect(i),on=hit(cur.x,cur.y)==i,z=on?10:0;
+  g.fillStyle='#0008';g.beginPath();g.roundRect(a+10,b+14,w,h,24);g.fill();
+  g.fillStyle=on?'#1d4d6eee':'#131a2ed9';g.strokeStyle='#33e0ff';g.lineWidth=on?5:2;
+  g.beginPath();g.roundRect(a-z,b-z,w+2*z,h+2*z,24);g.fill();g.stroke();
+  if(icons[icon].complete&&icons[icon].naturalWidth)g.drawImage(icons[icon],a+w/2-42,b+h*.16,84,84);
+  g.fillStyle='#fff';g.font='28px sans-serif';g.fillText(label,a+w/2,b+h-28)});
+ g.lineCap='round';g.strokeStyle='#33e0ff';g.fillStyle='#fff';g.lineWidth=4;
+ for(const p of hands){for(const b of bones){g.beginPath();b.forEach(i=>g.lineTo(p[i].x,p[i].y));g.stroke()}
+  for(const q of p){g.beginPath();g.arc(q.x,q.y,6,0,7);g.fill()}}
+ if(pointer&&mode!='game'){const q=pointer.p[8];g.strokeStyle=pinched?'#5f8':'#33e0ff';g.lineWidth=6;
+  g.beginPath();g.moveTo(q.x,q.y);g.lineTo(cur.x,cur.y);g.stroke();g.beginPath();g.arc(cur.x,cur.y,pinched?18:11,0,7);g.stroke()}
+ g.font='26px sans-serif';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=6;
+ g.fillText(msg,W/2,H*.09);g.fillText('Live VR  |  Made by Ron',W/2,H*.95);g.shadowBlur=0;
+ x.fillStyle='#000';x.fillRect(0,0,W,H);
+ if(vr)for(const e of[0,W/2])x.drawImage(s,W*.15,0,W*.7,H,e,H*.143,W/2,H*.714);else x.drawImage(s,0,0);
+ requestAnimationFrame(frame)}
+
+camera().then(async()=>{requestAnimationFrame(frame);
+ const files=await FilesetResolver.forVisionTasks('./wasm');
+ const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task',delegate},runningMode:'VIDEO',numHands:2});
+ AI=await make('GPU').catch(()=>make('CPU'))}).catch(e=>alert(e.message));
+</script>
